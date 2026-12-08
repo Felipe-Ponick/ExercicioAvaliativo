@@ -1,6 +1,3 @@
-package ExercicioAvaliativo;
-
-
 public class RoboOfensivo  extends Robo{
 
     private static final int bonusAtaque = 5;
@@ -8,6 +5,11 @@ public class RoboOfensivo  extends Robo{
 
     public RoboOfensivo(int id, String nome, int ataque, int defesa) {
         super(id, nome, ataque, defesa);
+    }
+
+    public RoboOfensivo(int id, String nome, int ataque, int defesa,
+                    int energiaAtual, int vitorias, int derrotas, int empates, int pontos) {
+        super(id, nome, ataque, defesa, energiaAtual, vitorias, derrotas, empates, pontos);
     }
 
     @Override

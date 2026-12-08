@@ -1,13 +1,9 @@
-package ExercicioAvaliativo;
-
 import java.util.ArrayList;
 import java.util.InputMismatchException;
 import java.util.Scanner;
 
 public class Main {
-    // POLIMORFISMO: uma única lista do tipo da superclasse (Robo) guarda objetos
-    // das três subclasses (Ofensivo, Defensivo e Equilibrado).
-    static ArrayList<Robo> robos = new ArrayList<>();
+    static RoboDAO dao = new RoboDAO();
 
     public static void main(String[] args) {
         Scanner entrada = new Scanner(System.in);
@@ -103,8 +99,6 @@ static void cadastrarRobo(Scanner entrada) {
     System.out.println("3 - Equilibrado (sem modificadores)");
     int tipo = entrada.nextInt();
 
-    // POLIMORFISMO: a variável é do tipo Robo, mas guarda um objeto de uma subclasse.
-    // O tipo só é escolhido aqui, na criação do objeto, nunca no cálculo do dano.
     Robo robo;
         switch (tipo) {
             case 1:
@@ -121,8 +115,12 @@ static void cadastrarRobo(Scanner entrada) {
                 return;
         }
 
-    robos.add(robo);
-    System.out.println("Robô " + robo.getNome() + " (" + robo.getTipo() + ") cadastrado");
+    try {
+        dao.inserir(robo);
+        System.out.println("Robô " + robo.getNome() + " (" + robo.getTipo() + ") cadastrado");
+    } catch (Exception e) {
+        System.out.println("Erro ao gravar o robô: " + e.getMessage());
+    }
 }
 
 static void consultarRobo(Scanner entrada) {
@@ -138,12 +136,18 @@ static void consultarRobo(Scanner entrada) {
 static void listarRobos() {
     System.out.println("Robôs cadastrados:");
 
+    ArrayList<Robo> robos;
+    try {
+        robos = dao.listarTodos();
+    } catch (Exception e) {
+        System.out.println("Erro ao buscar os robôs: " + e.getMessage());
+        return;
+    }
     if(robos.isEmpty()){
         System.out.println("Nenhum robô cadastrado");
         return;
     }
     for(Robo p : robos){
-        // POLIMORFISMO: exibirDados() mostra o getTipo() de cada objeto real da lista.
         p.exibirDados();
         System.out.print("-----------------------------\n");
     }
@@ -171,7 +175,6 @@ static void combate(Scanner entrada) {
     Robo primeiro;
     Robo segundo;
 
-    // ENCAPSULAMENTO: o Main lê pontos e id pelos getters, sem acessar os atributos.
     if(robo1.getPontos() < robo2.getPontos()) {
         primeiro = robo1;
         segundo = robo2;
@@ -195,25 +198,31 @@ static void combate(Scanner entrada) {
         if (golpe(segundo, primeiro, rodada)) break;
     }
 
-    // ENCAPSULAMENTO: o resultado é registrado só pelos métodos que aplicam as regras de pontos.
+    String resultado;
     if(robo1.getEnergiaAtual() > robo2.getEnergiaAtual()) {
-        System.out.println("O robô vencedor é: " + robo1.getNome());
+        resultado = "O robô vencedor é: " + robo1.getNome();
         robo1.registrarVitoria();
         robo2.registrarDerrota();
     }else if(robo2.getEnergiaAtual() > robo1.getEnergiaAtual()) {
-        System.out.println("O robô vencedor é: " + robo2.getNome());
+        resultado = "O robô vencedor é: " + robo2.getNome();
         robo2.registrarVitoria();
         robo1.registrarDerrota();
     }else {
-        System.out.println("Empate");
+        resultado = "Empate";
         robo1.registrarEmpate();
         robo2.registrarEmpate();
+    }
+
+    try {
+        dao.atualizarCombate(robo1, robo2);
+        System.out.println(resultado);
+        System.out.println("Resultado do combate gravado no banco.");
+    } catch (Exception e) {
+        System.out.println(e.getMessage());
     }
 }
 
 static boolean golpe(Robo atacante, Robo adversario, int rodada) {
-    // POLIMORFISMO: nenhum if sobre o tipo aqui. atacar() executa por dentro os
-    // métodos sobrescritos do objeto real (Ofensivo, Defensivo ou Equilibrado).
     int dano = atacante.atacar(adversario, rodada);
     System.out.println(atacante.getNome() + " causou " + dano + " de dano. Energia de " + adversario.getNome() + ": " + adversario.getEnergiaAtual());
     System.out.println("   Cálculo: " + atacante.getMemoriaDoUltimoGolpe());
@@ -230,7 +239,7 @@ static Robo selecionarCombatente( int id) {
         System.out.println("Código informado não existe!");
         return null;
     }
-    if(p.getEnergiaAtual() <= 0) {
+    if(!p.podeCombater()) {
         System.out.println("Robô " + p.getNome() + " indisponível para combate.");
         return null;
     }
@@ -247,12 +256,17 @@ static void recuperarEnergia( Scanner entrada) {
     }
     System.out.println("Quanto de energia que você deseja recuperar?");
     int quantidadeEnergia = entrada.nextInt();
-    // ENCAPSULAMENTO: o Main não mexe na energia nem nos pontos. Quem valida e altera é o Robo.
     try {
-        encontrado.recuperarEnergia(quantidadeEnergia);
-        System.out.println("Energia recuperada! Energia Atual: " + encontrado.getEnergiaAtual());
+        encontrado.recuperarEnergia(quantidadeEnergia);   
     } catch (IllegalArgumentException e) {
         System.out.println(e.getMessage());
+        return;                                           
+    }
+    try {
+        dao.atualizar(encontrado);
+        System.out.println("Energia recuperada! Energia Atual: " + encontrado.getEnergiaAtual());
+    } catch (Exception e) {
+        System.out.println("Erro ao gravar a recuperação: " + e.getMessage());
     }
 }
 
@@ -262,20 +276,24 @@ static void excluirRobo( Scanner entrada) {
     if( encontrado == null){
         System.out.println("Nenhum robô encontrado");
     } else if ( encontrado.podeSerExcluido()) {
-        robos.remove(encontrado);
-        System.out.println("Robô excluído");
+        try {
+            dao.excluir(encontrado.getId());
+            System.out.println("Robô excluído");
+        } catch (Exception e) {
+            System.out.println("Erro ao excluir: " + e.getMessage());
+        }
     }else {
         System.out.println("Não é possível excluir um robô que ja participou de combates");
     }
 }
 
 static Robo buscarPorId(int id) {
-    for (Robo p : robos) {
-        if(p.getId() == id) {
-            return p;
-        }
+    try {
+        return dao.buscarPorId(id);
+    } catch (Exception e) {
+        System.out.println("Erro ao consultar o banco: " + e.getMessage());
+        return null;
     }
-    return null;
 }
 
 }

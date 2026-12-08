@@ -1,7 +1,4 @@
-package ExercicioAvaliativo;
 
-// HERANÇA: Robo é a superclasse ABSTRATA. Guarda tudo o que é comum aos três tipos
-// de robô. Não pode ser instanciada (não existe "new Robo"), só as subclasses.
 public  abstract class Robo {
 
     public static final int energiaMaxima = 100;
@@ -9,8 +6,7 @@ public  abstract class Robo {
     public static final int danoMinimo = 5;
     public static final int bonusPar = 5;
 
-    // ENCAPSULAMENTO: todos os atributos são private. Nem as subclasses acessam
-    // direto; tudo passa pelos getters e pelos métodos com regras abaixo.
+
     private final int id;
     private final String nome;
     private final int ataque;
@@ -19,11 +15,11 @@ public  abstract class Robo {
     private int vitorias;
     private int derrotas;
     private int pontos;
+    private int empates;
 
     private String memoriaDoUltimoGolpe = "";
 
-    // HERANÇA: este construtor é chamado pelas subclasses através do super(...).
-    // ENCAPSULAMENTO: as validações ficam concentradas aqui, uma vez só para os três tipos.
+
     public Robo(int id, String nome, int ataque, int defesa){
 
         if( !idValido(id)){
@@ -47,6 +43,23 @@ public  abstract class Robo {
         this.vitorias = 0;
         this.derrotas = 0;
         this.pontos = 0;
+        this.empates = 0;
+    }
+
+    protected Robo(int id, String nome, int ataque, int defesa,
+                   int energiaAtual, int vitorias, int derrotas, int empates, int pontos) {
+        this(id, nome, ataque, defesa);
+        if (energiaAtual < 0 || energiaAtual > energiaMaxima) {
+            throw new IllegalArgumentException("Energia inválida no banco: " + energiaAtual);
+        }
+        if (vitorias < 0 || derrotas < 0 || empates < 0 || pontos < 0) {
+            throw new IllegalArgumentException("Resultados inválidos no banco para o robô " + id);
+        }
+        this.energiaAtual = energiaAtual;
+        this.vitorias = vitorias;
+        this.derrotas = derrotas;
+        this.empates = empates;
+        this.pontos = pontos;
     }
 
     public static boolean idValido( int id ) {
@@ -59,8 +72,6 @@ public  abstract class Robo {
         return defesa >= 0 && defesa <= 20;
     }
 
-    // POLIMORFISMO: métodos abstratos. Cada subclasse é obrigada a sobrescrever
-    // (@Override) com o seu próprio comportamento.
     public abstract String getTipo();
 
     protected abstract int calcularAtaqueDoGolpe();
@@ -68,8 +79,7 @@ public  abstract class Robo {
     protected abstract int ajustarDanoRecebido(int dano);
 
     public int calcularDano(Robo adversario, int rodada) {
-        // POLIMORFISMO: o Java executa a versão de calcularAtaqueDoGolpe() do objeto real
-        // (Ofensivo soma +5, os outros não), sem nenhum if sobre o tipo.
+
         int ataqueDoGolpe = this.calcularAtaqueDoGolpe();
         int dano = ataqueDoGolpe - adversario.getDefesa();
 
@@ -84,8 +94,6 @@ public  abstract class Robo {
             passos += " -> +" + bonusPar + " (rodada par) = " + dano;
         }
 
-        // POLIMORFISMO: se o adversário for Defensivo, roda a versão que reduz 3;
-        // se não, roda a versão que devolve o dano sem mudar.
         int danoFinal = adversario.ajustarDanoRecebido(dano);
         if( danoFinal != dano) {
             passos += " -> alvo " + adversario.getTipo() + " reduz para " + danoFinal;
@@ -101,7 +109,6 @@ public  abstract class Robo {
         return dano;
     }
 
-    // ENCAPSULAMENTO: private. A energia só diminui por meio de um ataque (atacar).
     private void receberDano(int dano) {
         if( dano < 0) {
             throw new IllegalArgumentException("Dano não pode ser negativo");
@@ -120,8 +127,6 @@ public  abstract class Robo {
         return energiaAtual >= energiaMinina;
     }
 
-    // ENCAPSULAMENTO: pontos e resultados só mudam por estes métodos, seguindo as regras
-    // (vitória +3, empate +1). Não existe setPontos().
     public void registrarVitoria(){
         vitorias++;
         pontos += 3;
@@ -130,6 +135,7 @@ public  abstract class Robo {
         derrotas++;
     }
     public void registrarEmpate(){
+        empates++;
         pontos++;
     }
 
@@ -137,7 +143,6 @@ public  abstract class Robo {
         return quantidade / 10;
     }
 
-    // ENCAPSULAMENTO: a energia só aumenta por aqui, e só se passar em todas as regras.
     public void recuperarEnergia(int quantidadeEnergia) {
         if(quantidadeEnergia <= 0 || quantidadeEnergia % 10 != 0) {
             throw new IllegalArgumentException("A quantidade de energia precisa ser positiva e múltipla de 10");
@@ -160,7 +165,6 @@ public  abstract class Robo {
     public void exibirDados() {
         System.out.println("Id do Robô: " + id);
         System.out.println("Nome do robô: " + nome);
-        // POLIMORFISMO: cada subclasse responde o seu próprio tipo.
         System.out.println("Tipo do robô: " + getTipo());
         System.out.println("Pontos de ataque: " + ataque);
         System.out.println("Pontos de defesa: " + defesa);
@@ -175,7 +179,6 @@ public  abstract class Robo {
         }
     }
 
-    // ENCAPSULAMENTO: só getters (leitura). Nenhum setter para energia, pontos ou resultados.
     public int getId() { return id; }
     public String getNome() { return nome; }
     public int getAtaque() { return ataque; }
@@ -183,6 +186,7 @@ public  abstract class Robo {
     public int getEnergiaAtual() { return energiaAtual; }
     public int getVitorias() { return vitorias; }
     public int getDerrotas() { return derrotas; }
+    public int getEmpates() { return empates; }
     public int getPontos() { return pontos; }
     public String getMemoriaDoUltimoGolpe() { return memoriaDoUltimoGolpe; }
 }
